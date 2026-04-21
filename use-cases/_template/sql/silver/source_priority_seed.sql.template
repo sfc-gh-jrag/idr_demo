@@ -1,0 +1,11 @@
+-- ============================================================================
+-- Source Priority Seed Template
+-- Deploy to: <DB>.CONFIG.SOURCE_PRIORITY
+-- Define which source systems take precedence for survivorship.
+-- Lower priority number = higher trust.
+-- ============================================================================
+
+-- INSERT INTO CONFIG.SOURCE_PRIORITY (source_system, priority, description)
+-- VALUES
+--     ('__PRIMARY_SOURCE__', 1, 'Most trusted source'),
+--     ('__SECONDARY_SOURCE__', 2, 'Secondary source');

@@ -1,0 +1,10 @@
+-- ============================================================================
+-- Matching Rules Seed Template
+-- Deploy to: <DB>.CONFIG.IDR_MATCHING_RULES
+-- Define how identifiers from your domain sources should be matched.
+-- ============================================================================
+
+-- INSERT INTO CONFIG.IDR_MATCHING_RULES (rule_name, rule_type, identifier_types, threshold, is_active)
+-- VALUES
+--     ('__RULE_NAME__', 'DETERMINISTIC', ARRAY_CONSTRUCT('EMAIL'), 1.0, TRUE),
+--     ('__RULE_NAME__', 'FUZZY', ARRAY_CONSTRUCT('NAME_FIRST', 'NAME_LAST', 'DOB'), 0.85, TRUE);

@@ -1,0 +1,52 @@
+use_case: ssp
+display_name: SSP (Supply-Side Platform)
+deployment_db: SSP_360
+description: AdTech supply-side platform identity resolution across bidstream, Tapad, and Experian identity graphs
+
+bronze_tables:
+  - name: SSP_BID_REQUEST_RAW
+    primary_key: AUCTION_ID
+    source_role: BASE
+    priority: 1
+    description: OpenRTB bid requests with flattened user.ext.eids (HEM, UID2, RAMPID, DEVICE_ID, COOKIE)
+  - name: TAPAD_GRAPH_RAW
+    primary_key: RECORD_ID
+    source_role: USE_CASE
+    priority: 2
+    description: Tapad cross-device identity graph (polymorphic ID_TYPE/ID_VALUE)
+  - name: EXPERIAN_GRAPH_RAW
+    primary_key: RECORD_ID
+    source_role: USE_CASE
+    priority: 3
+    description: Experian identity graph with audience segments (polymorphic ID_TYPE/ID_VALUE)
+
+std_tables:
+  - STD_SSP_BID_REQUEST_RAW
+  - STD_TAPAD_GRAPH_RAW
+  - STD_EXPERIAN_GRAPH_RAW
+
+gold_tables:
+  - name: IDR_CORE_IDENTITY_PROFILE
+    description: Resolved AdTech identity profiles with primary IDs, device counts, audience segments
+
+
+custom_standardize: true
+golden_record_table: IDR_CORE_IDENTITY_PROFILE
+
+matching_rules:
+  count: 13
+  types:
+    - 5 single-field deterministic (HEM, UID2, RAMPID, PERSON_ID, DEVICE_ID)
+    - 5 cross-source reinforcement (HEM+DEVICE_ID, HEM+UID2, HEM+RAMPID, UID2+DEVICE_ID, PERSON_ID+HEM)
+    - 1 household (HOUSEHOLD_ID)
+    - 1 probabilistic (COOKIE)
+    - 1 fingerprint (IP+User Agent)
+
+streams:
+  - SSP_BID_REQUEST_STREAM
+  - TAPAD_GRAPH_STREAM
+  - EXPERIAN_GRAPH_STREAM
+
+task: IDR_INCREMENTAL_TASK
+
+frontend_industry: SSP

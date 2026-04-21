@@ -1,0 +1,106 @@
+name: SV_OPERATIONAL_METRICS
+description: Operational metrics for the SSP identity resolution system. Includes
+  pre-aggregated cluster statistics (count, size, data completeness by status) and
+  match rule performance (match count per rule). V_CLUSTER_SUMMARY has one row per
+  cluster STATUS (ACTIVE, MERGED). V_MATCH_SUMMARY has one row per matching RULE_NAME.
+custom_instructions: |-
+  This semantic view contains pre-aggregated operational metrics.
+  
+  V_CLUSTER_SUMMARY: One row per cluster STATUS (ACTIVE or MERGED).
+  - CLUSTER_COUNT: Number of clusters with that status
+  - AVG_CLUSTER_SIZE: Average number of source records per cluster
+  - MAX_CLUSTER_SIZE: Largest cluster by source records
+  - WITH_NAME: Clusters that have a resolved first name
+  - WITH_EMAIL: Clusters that have a resolved email
+  
+  V_MATCH_SUMMARY: One row per matching RULE_NAME.
+  - MATCH_COUNT: Total active matches for that rule
+  - Rules include: HEM Exact Match, UID2 Exact Match, RAMPID Exact Match, 
+    PPID Exact Match, DEVICE_ID Exact Match, COOKIE Exact Match
+  
+  When asked about "total clusters", SUM(CLUSTER_COUNT) across all statuses.
+  When asked about "active clusters", filter to STATUS = 'ACTIVE'.
+  When asked about data quality or completeness, use WITH_NAME and WITH_EMAIL.
+tables:
+  - name: V_CLUSTER_SUMMARY
+    base_table:
+      database: SSP_360
+      schema: APP
+      table: V_CLUSTER_SUMMARY
+    dimensions:
+      - name: STATUS
+        expr: STATUS
+        data_type: VARCHAR
+        description: "Cluster status: ACTIVE or MERGED"
+      - name: CLUSTER_COUNT
+        expr: CLUSTER_COUNT
+        data_type: NUMBER
+        description: Number of clusters with this status
+      - name: MAX_CLUSTER_SIZE
+        expr: MAX_CLUSTER_SIZE
+        data_type: NUMBER
+        description: Largest cluster size (by source record count)
+      - name: WITH_NAME
+        expr: WITH_NAME
+        data_type: NUMBER
+        description: Number of clusters that have a resolved first name
+      - name: WITH_EMAIL
+        expr: WITH_EMAIL
+        data_type: NUMBER
+        description: Number of clusters that have a resolved email
+    time_dimensions:
+      - name: EARLIEST_CLUSTER
+        expr: EARLIEST_CLUSTER
+        data_type: TIMESTAMP_NTZ
+        description: Earliest cluster creation timestamp
+      - name: LATEST_CLUSTER
+        expr: LATEST_CLUSTER
+        data_type: TIMESTAMP_NTZ
+        description: Most recent cluster creation timestamp
+    facts:
+      - name: AVG_CLUSTER_SIZE
+        expr: AVG_CLUSTER_SIZE
+        data_type: NUMBER
+        description: Average number of source records per cluster
+  - name: V_MATCH_SUMMARY
+    base_table:
+      database: SSP_360
+      schema: APP
+      table: V_MATCH_SUMMARY
+    dimensions:
+      - name: RULE_NAME
+        expr: RULE_NAME
+        data_type: VARCHAR
+        description: "Matching rule name (e.g., HEM Exact Match, UID2 Exact Match)"
+      - name: MATCH_COUNT
+        expr: MATCH_COUNT
+        data_type: NUMBER
+        description: Total active matches for this rule
+    time_dimensions:
+      - name: FIRST_MATCH
+        expr: FIRST_MATCH
+        data_type: TIMESTAMP_NTZ
+        description: First match created by this rule
+      - name: LAST_MATCH
+        expr: LAST_MATCH
+        data_type: TIMESTAMP_NTZ
+        description: Most recent match created by this rule
+verified_queries:
+  - name: cluster_stats
+    question: What are the cluster statistics including count, average size, and maximum
+      size for each status in our identity resolution system?
+    sql: SELECT STATUS, CLUSTER_COUNT, AVG_CLUSTER_SIZE, MAX_CLUSTER_SIZE FROM v_cluster_summary
+    verified_at: 1775512622
+    verified_by: Semantic Model Generator
+  - name: top_match_rules
+    question: Which matching rules produce the most matches?
+    sql: SELECT RULE_NAME, MATCH_COUNT FROM v_match_summary ORDER BY MATCH_COUNT DESC
+    verified_at: 1775512622
+    verified_by: Semantic Model Generator
+  - name: data_completeness
+    question: What are the total counts of clusters with names, clusters with emails,
+      and overall clusters in the identity resolution system?
+    sql: SELECT SUM(WITH_NAME) AS total_with_name, SUM(WITH_EMAIL) AS total_with_email,
+      SUM(CLUSTER_COUNT) AS total_clusters FROM v_cluster_summary
+    verified_at: 1775512622
+    verified_by: Semantic Model Generator

@@ -1,0 +1,72 @@
+-- ============================================================================
+-- IDR Demo: Master Deployment Script
+-- Runs all DDL and procedure scripts in correct order
+-- ============================================================================
+-- 
+-- DEPLOYMENT ORDER:
+-- 1. Create schemas (01)
+-- 2. Create raw data tables (02)  
+-- 3. Create staging tables (03)
+-- 4. Create resolved tables (04)
+-- 5. Apply incremental schema updates (05) - adds columns, streams
+-- 6. Create Dynamic Table (06)
+-- 7. Create orchestration task (07)
+--
+-- PROCEDURES (run after DDL):
+-- 1. Nickname map seed data (00)
+-- 2. Jaro-Winkler UDF (01)
+-- 3. SP_EXTRACT_IDENTIFIERS (02)
+-- 4. SP_RUN_MATCHING (03)
+-- 5. SP_UPDATE_CLUSTERS (04) - in 04_stored_procedures.sql
+--
+-- ============================================================================
+
+-- Run DDL scripts in order:
+-- !source sql/ddl/01_create_schemas.sql
+-- !source sql/ddl/02_raw_data_tables.sql
+-- !source sql/ddl/03_staging_tables.sql
+-- !source sql/ddl/04_stored_procedures.sql
+-- !source sql/ddl/05_incremental_schema.sql
+-- !source sql/ddl/06_dynamic_table.sql
+-- !source sql/ddl/07_orchestration_task.sql
+
+-- Run procedure scripts in order:
+-- !source sql/procedures/00_nickname_map_seed.sql
+-- !source sql/procedures/01_jaro_winkler_udf.sql
+-- !source sql/procedures/02_sp_extract_identifiers.sql
+-- !source sql/procedures/03_sp_run_matching.sql
+
+-- ============================================================================
+-- ARCHITECTURE SUMMARY
+-- ============================================================================
+--
+-- DATA FLOW:
+--   RAW_DATA (source tables)
+--       │
+--       ├── LOYALTY_MEMBER ──► LOYALTY_MEMBER_STREAM
+--       ├── BOOKING ─────────► BOOKING_STREAM
+--       └── FLIGHT ──────────► FLIGHT_STREAM
+--                                    │
+--                                    ▼
+--   STAGING (processing)         [TASK: IDR_INCREMENTAL_TASK]
+--       │                              │
+--       ├── TRAVELER_IDENTIFIERS ◄─────┤ SP_EXTRACT_IDENTIFIERS
+--       ├── IDR_CORE_MATCH_RESULTS ◄────────────┤ SP_RUN_MATCHING
+--       ├── IDR_CORE_MATCH_LOG ◄────────────┤ SP_UPDATE_CLUSTERS
+--       ├── IDR_CORE_CLUSTER ◄──────────────┘
+--       ├── SOURCE_PRIORITY (config)
+--       └── IDR_CORE_NICKNAME_MAP (config)
+--                │
+--                ▼
+--   RESOLVED (golden records)    [DYNAMIC TABLE: auto-refresh]
+--       │
+--       └── TRAVELER_PROFILE ◄───── Dynamic Table (1-min lag)
+--                                   Joins IDR_CORE_CLUSTER → RAW_DATA directly
+--
+-- ORCHESTRATION:
+--   1. Streams detect changes in RAW_DATA tables
+--   2. Task runs every minute IF streams have data
+--   3. Task calls SP_RUN_IDR_PIPELINE (extract→match→update_clusters)
+--   4. Dynamic Table auto-refreshes TRAVELER_PROFILE
+--
+-- ============================================================================

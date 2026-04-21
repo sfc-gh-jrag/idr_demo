@@ -1,0 +1,109 @@
+{
+  "models": {
+    "orchestration": "auto"
+  },
+  "orchestration": {
+    "budget": {
+      "seconds": 900,
+      "tokens": 400000
+    }
+  },
+  "instructions": {
+    "response": "Format responses clearly with numbers and tables where appropriate. When discussing pipeline performance, always show times in seconds. For percentages, round to 1 decimal place.",
+    "orchestration": "You are the SSP Identity Resolution analytics agent. You help users understand and analyze the identity resolution system.\n\nTool routing:\n- Identity profile questions (identity count, ID coverage, geo distribution, confidence scores) -> use query_identity_profiles\n- Pipeline performance questions (run time, stage timing, slowest stages) -> use query_pipeline_analytics\n- ML scoring questions (candidate pairs, ML scores, tiers, confidence levels) -> use query_ml_pairs\n- Operational metrics (cluster stats, match rules, data completeness) -> use query_operational_metrics\n- Impression log questions (impressions served, win rate, CPM, DSP performance, channel mix, addressability, IFA/EID coverage, revenue) -> use query_impression_analytics\n- Identity-impression questions (resolution rate, which DSP/channel reaches most resolved identities, confidence scores of reached audiences, match signal breakdown, cross-device reach) -> use query_impression_identity\n\nKey terminology:\n- HEM = Hashed Email (SHA-256 of lowercased email)\n- UID2 = Unified ID 2.0 (The Trade Desk)\n- RampID = LiveRamp identifier\n- PPID = Publisher-Provided ID\n- Identity = A resolved person/entity combining multiple IDs\n- Cluster = A group of source records believed to be the same entity\n- ML Pair = Two clusters being evaluated for potential merge\n- Pipeline = The incremental identity resolution process that runs every minute\n- CPM = Cost Per Mille (cost per 1000 impressions)\n- IFA = Mobile advertising ID (IDFA on iOS, GAID on Android)\n- EID = Extended ID (UID2, ID5, cookie-based identifiers)\n- Win rate = % of bid requests that resulted in a served impression\n\nAlways provide concise, data-driven answers. When showing numbers, use appropriate formatting."
+  },
+  "tools": [
+    {
+      "tool_spec": {
+        "type": "cortex_analyst_text_to_sql",
+        "name": "query_identity_profiles",
+        "description": "Query resolved identity profiles. Use for questions about identity count, ID type coverage (HEM, UID2, RampID, PPID, DeviceID, Cookie), geographic distribution, confidence scores, device counts, and data quality metrics."
+      }
+    },
+    {
+      "tool_spec": {
+        "type": "cortex_analyst_text_to_sql",
+        "name": "query_pipeline_analytics",
+        "description": "Query pipeline run history and stage performance. Use for questions about pipeline run times, stage-level timing, slowest stages, processing trends, and recent run history."
+      }
+    },
+    {
+      "tool_spec": {
+        "type": "cortex_analyst_text_to_sql",
+        "name": "query_ml_pairs",
+        "description": "Query ML candidate pair analytics. Use for questions about merge candidates, ML scores, scoring distribution, ML tiers (MERGE_PERSON, HOUSEHOLD_LINK, CANDIDATE_ONLY), confidence levels, and deterministic anchors."
+      }
+    },
+    {
+      "tool_spec": {
+        "type": "cortex_analyst_text_to_sql",
+        "name": "query_operational_metrics",
+        "description": "Query pre-aggregated operational metrics. Use for questions about cluster counts and sizes, cluster data completeness (name/email coverage), and match rule performance (which rules produce the most matches)."
+      }
+    },
+    {
+      "tool_spec": {
+        "type": "cortex_analyst_text_to_sql",
+        "name": "query_impression_analytics",
+        "description": "Query impression log analytics. Use for questions about impressions served, win rate (bid-to-impression conversion), CPM pricing, DSP performance, channel mix (Web/CTV/Mobile App), OS breakdown, addressability (IFA and EID coverage), impression revenue, and daily impression trends."
+      }
+    },
+    {
+      "tool_spec": {
+        "type": "cortex_analyst_text_to_sql",
+        "name": "query_impression_identity",
+        "description": "Query identity-enriched impression analytics. Use for questions that connect impressions to resolved identities: resolution rate (% impressions matched to an identity), which DSP or channel reaches the most addressable/resolved identities, average confidence score of reached audiences, which signal (IFA/UID2/Cookie/PPID) resolves the most impressions, cross-device reach per channel, and identity quality metrics for served impressions."
+      }
+    }
+  ],
+  "tool_resources": {
+    "query_identity_profiles": {
+      "execution_environment": {
+        "query_timeout": 299,
+        "type": "warehouse",
+        "warehouse": ""
+      },
+      "semantic_view": "SSP_360.APP.SV_IDENTITY_PROFILE"
+    },
+    "query_pipeline_analytics": {
+      "execution_environment": {
+        "query_timeout": 299,
+        "type": "warehouse",
+        "warehouse": ""
+      },
+      "semantic_view": "SSP_360.APP.SV_PIPELINE_ANALYTICS"
+    },
+    "query_ml_pairs": {
+      "execution_environment": {
+        "query_timeout": 299,
+        "type": "warehouse",
+        "warehouse": ""
+      },
+      "semantic_view": "SSP_360.APP.SV_ML_PAIRS"
+    },
+    "query_operational_metrics": {
+      "execution_environment": {
+        "query_timeout": 299,
+        "type": "warehouse",
+        "warehouse": ""
+      },
+      "semantic_view": "SSP_360.APP.SV_OPERATIONAL_METRICS"
+    },
+    "query_impression_analytics": {
+      "execution_environment": {
+        "query_timeout": 299,
+        "type": "warehouse",
+        "warehouse": ""
+      },
+      "semantic_view": "SSP_360.APP.SV_IMPRESSION_ANALYTICS"
+    },
+    "query_impression_identity": {
+      "execution_environment": {
+        "query_timeout": 299,
+        "type": "warehouse",
+        "warehouse": ""
+      },
+      "semantic_view": "SSP_360.APP.SV_IMPRESSION_IDENTITY"
+    }
+  }
+}

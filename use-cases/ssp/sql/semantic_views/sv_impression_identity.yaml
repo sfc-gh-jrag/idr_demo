@@ -1,0 +1,180 @@
+name: SV_IMPRESSION_IDENTITY
+description: Identity-enriched impression analytics. Each row is a served impression
+  joined to its resolved identity (if one exists). 59%+ of impressions resolve to
+  a known identity via IFA, UID2, Cookie, or PPID. Use this to analyze addressable
+  reach, identity resolution quality across DSPs and channels, confidence score
+  distribution of reached audiences, and cross-device reach for served impressions.
+custom_instructions: |-
+  V_IMPRESSION_IDENTITY: One row per impression, enriched with resolved identity data.
+
+  IS_RESOLVED = TRUE means the impression was matched to a known identity in the graph.
+  MATCH_SIGNAL tells you HOW it resolved: IFA (mobile ad ID), UID2, COOKIE, or PPID.
+  Priority order: IFA > UID2 > COOKIE > PPID.
+
+  CONFIDENCE_SCORE (0.0-1.0): Identity confidence from the IDR pipeline. Higher = better.
+  DEVICE_COUNT: How many devices are linked to the resolved identity.
+  ID_TYPE_COUNT: How many distinct identifier types the identity has.
+
+  Key questions this enables:
+  - "What % of impressions reached a resolved identity?" -> IS_RESOLVED rate
+  - "Which DSP reaches the most addressable identities?" -> IS_RESOLVED by DSP_ID
+  - "What is the avg confidence score of identities reached by CTV ads?" -> filter CHANNEL='CTV'
+  - "Which signal resolves the most impressions?" -> count by MATCH_SIGNAL
+  - "How does identity quality (device count, confidence) vary by channel?" -> GROUP BY CHANNEL
+
+  Unresolved impressions (IS_RESOLVED=FALSE) have NULL IDENTITY_ID, MATCH_SIGNAL,
+  CONFIDENCE_SCORE, DEVICE_COUNT, ID_TYPE_COUNT, GEO_METRO, GEO_COUNTRY.
+tables:
+  - name: V_IMPRESSION_IDENTITY
+    base_table:
+      database: SSP_360
+      schema: APP
+      table: V_IMPRESSION_IDENTITY
+    dimensions:
+      - name: IMPRESSION_ID
+        expr: IMPRESSION_ID
+        data_type: VARCHAR
+        description: Unique impression identifier
+      - name: AUCTION_ID
+        expr: AUCTION_ID
+        data_type: VARCHAR
+        description: Auction ID linking back to the originating bid request
+      - name: IDENTITY_ID
+        expr: IDENTITY_ID
+        data_type: VARCHAR
+        description: Resolved identity ID (NULL if impression did not match any identity)
+      - name: MATCH_SIGNAL
+        expr: MATCH_SIGNAL
+        data_type: VARCHAR
+        description: "Signal used to resolve the identity: IFA, UID2, COOKIE, or PPID"
+        sample_values:
+          - IFA
+          - UID2
+          - COOKIE
+          - PPID
+      - name: IS_RESOLVED
+        expr: IS_RESOLVED
+        data_type: BOOLEAN
+        description: TRUE if this impression was matched to a resolved identity
+      - name: DSP_ID
+        expr: DSP_ID
+        data_type: VARCHAR
+        description: "Winning DSP (TTD, DV360, AMZN, XANDR)"
+        sample_values:
+          - TTD
+          - DV360
+          - AMZN
+          - XANDR
+      - name: CHANNEL
+        expr: CHANNEL
+        data_type: VARCHAR
+        description: "Ad delivery channel: Web, CTV, or Mobile App"
+        sample_values:
+          - Web
+          - CTV
+          - Mobile App
+      - name: OS
+        expr: OS
+        data_type: VARCHAR
+        description: Operating system of the device
+      - name: DEVICE_COUNT
+        expr: DEVICE_COUNT
+        data_type: NUMBER
+        description: Number of devices linked to the resolved identity (NULL if unresolved)
+      - name: ID_TYPE_COUNT
+        expr: ID_TYPE_COUNT
+        data_type: NUMBER
+        description: Number of distinct identifier types for the resolved identity
+      - name: GEO_METRO
+        expr: GEO_METRO
+        data_type: VARCHAR
+        description: Metro area of the resolved identity
+      - name: GEO_COUNTRY
+        expr: GEO_COUNTRY
+        data_type: VARCHAR
+        description: Country of the resolved identity
+      - name: HAS_IFA
+        expr: HAS_IFA
+        data_type: BOOLEAN
+        description: Whether a mobile advertising ID was present in the bid
+      - name: HAS_EIDS
+        expr: HAS_EIDS
+        data_type: BOOLEAN
+        description: Whether extended IDs were present in the bid
+      - name: SCENARIO
+        expr: SCENARIO
+        data_type: VARCHAR
+        description: Data generation scenario tag
+    time_dimensions:
+      - name: EVENT_TS
+        expr: EVENT_TS
+        data_type: TIMESTAMP_NTZ
+        description: Timestamp when the impression was served
+    facts:
+      - name: CLEARING_PRICE_CPM
+        expr: CLEARING_PRICE_CPM
+        data_type: FLOAT
+        description: Auction clearing price in CPM (USD)
+      - name: CONFIDENCE_SCORE
+        expr: CONFIDENCE_SCORE
+        data_type: FLOAT
+        description: Identity resolution confidence score (0.0-1.0), NULL if unresolved
+    metrics:
+      - name: TOTAL_IMPRESSIONS
+        expr: COUNT(IMPRESSION_ID)
+        description: Total number of served impressions
+      - name: RESOLVED_IMPRESSIONS
+        expr: COUNT(CASE WHEN IS_RESOLVED = TRUE THEN 1 END)
+        description: Number of impressions matched to a resolved identity
+      - name: RESOLUTION_RATE_PCT
+        expr: COUNT(CASE WHEN IS_RESOLVED = TRUE THEN 1 END) * 100.0 / NULLIF(COUNT(*), 0)
+        description: Percentage of impressions that resolved to a known identity
+      - name: AVG_CONFIDENCE_SCORE
+        expr: AVG(CASE WHEN IS_RESOLVED = TRUE THEN CONFIDENCE_SCORE END)
+        description: Average identity confidence score for resolved impressions
+      - name: AVG_DEVICE_COUNT
+        expr: AVG(CASE WHEN IS_RESOLVED = TRUE THEN DEVICE_COUNT END)
+        description: Average number of devices per resolved identity reached
+verified_queries:
+  - name: overall_resolution_rate
+    question: What percentage of impressions were served to a resolved identity?
+    sql: SELECT COUNT(CASE WHEN IS_RESOLVED = TRUE THEN 1 END) AS resolved_impressions,
+      COUNT(*) AS total_impressions, ROUND(COUNT(CASE WHEN IS_RESOLVED = TRUE THEN
+      1 END) * 100.0 / COUNT(*), 1) AS resolution_rate_pct FROM v_impression_identity
+    verified_at: 1744164000
+    verified_by: Semantic Model Generator
+  - name: resolution_by_dsp
+    question: Which DSP reaches the most resolved identities and what is their average
+      confidence score?
+    sql: SELECT DSP_ID, COUNT(CASE WHEN IS_RESOLVED = TRUE THEN 1 END) AS resolved,
+      COUNT(*) AS total, ROUND(COUNT(CASE WHEN IS_RESOLVED = TRUE THEN 1 END) * 100.0
+      / COUNT(*), 1) AS resolution_pct, ROUND(AVG(CASE WHEN IS_RESOLVED = TRUE THEN
+      CONFIDENCE_SCORE END), 3) AS avg_confidence FROM v_impression_identity GROUP
+      BY DSP_ID ORDER BY resolution_pct DESC
+    verified_at: 1744164000
+    verified_by: Semantic Model Generator
+  - name: resolution_by_channel
+    question: How does identity resolution rate and average confidence score compare
+      across Web, CTV, and Mobile App channels?
+    sql: SELECT CHANNEL, COUNT(CASE WHEN IS_RESOLVED = TRUE THEN 1 END) AS resolved,
+      COUNT(*) AS total, ROUND(COUNT(CASE WHEN IS_RESOLVED = TRUE THEN 1 END) * 100.0
+      / COUNT(*), 1) AS resolution_pct, ROUND(AVG(CASE WHEN IS_RESOLVED = TRUE THEN
+      CONFIDENCE_SCORE END), 3) AS avg_confidence FROM v_impression_identity GROUP
+      BY CHANNEL ORDER BY resolution_pct DESC
+    verified_at: 1744164000
+    verified_by: Semantic Model Generator
+  - name: match_signal_breakdown
+    question: Which identity signal resolves the most impressions?
+    sql: SELECT MATCH_SIGNAL, COUNT(*) AS resolved_count, ROUND(COUNT(*) * 100.0
+      / SUM(COUNT(*)) OVER (), 1) AS pct_of_resolved FROM v_impression_identity WHERE
+      IS_RESOLVED = TRUE GROUP BY MATCH_SIGNAL ORDER BY resolved_count DESC
+    verified_at: 1744164000
+    verified_by: Semantic Model Generator
+  - name: cross_device_reach
+    question: What is the average number of devices per identity reached by each channel?
+    sql: SELECT CHANNEL, ROUND(AVG(CASE WHEN IS_RESOLVED = TRUE THEN DEVICE_COUNT
+      END), 2) AS avg_devices_per_identity, COUNT(DISTINCT CASE WHEN IS_RESOLVED
+      = TRUE THEN IDENTITY_ID END) AS unique_identities FROM v_impression_identity
+      GROUP BY CHANNEL ORDER BY avg_devices_per_identity DESC
+    verified_at: 1744164000
+    verified_by: Semantic Model Generator

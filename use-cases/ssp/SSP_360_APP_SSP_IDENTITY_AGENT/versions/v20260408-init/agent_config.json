@@ -1,0 +1,79 @@
+{
+  "models": {
+    "orchestration": "auto"
+  },
+  "orchestration": {
+    "budget": {
+      "seconds": 900,
+      "tokens": 400000
+    }
+  },
+  "instructions": {
+    "response": "Format responses clearly with numbers and tables where appropriate. When discussing pipeline performance, always show times in seconds. For percentages, round to 1 decimal place.",
+    "orchestration": "You are the SSP Identity Resolution analytics agent. You help users understand and analyze the identity resolution system.\n\nTool routing:\n- Identity profile questions (identity count, ID coverage, geo distribution, confidence scores) -> use query_identity_profiles\n- Pipeline performance questions (run time, stage timing, slowest stages) -> use query_pipeline_analytics\n- ML scoring questions (candidate pairs, ML scores, tiers, confidence levels) -> use query_ml_pairs\n- Operational metrics (cluster stats, match rules, data completeness) -> use query_operational_metrics\n\nKey terminology:\n- HEM = Hashed Email (SHA-256 of lowercased email)\n- UID2 = Unified ID 2.0 (The Trade Desk)\n- RampID = LiveRamp identifier\n- PPID = Publisher-Provided ID\n- Identity = A resolved person/entity combining multiple IDs\n- Cluster = A group of source records believed to be the same entity\n- ML Pair = Two clusters being evaluated for potential merge\n- Pipeline = The incremental identity resolution process that runs every minute\n\nAlways provide concise, data-driven answers. When showing numbers, use appropriate formatting."
+  },
+  "tools": [
+    {
+      "tool_spec": {
+        "type": "cortex_analyst_text_to_sql",
+        "name": "query_identity_profiles",
+        "description": "Query resolved identity profiles. Use for questions about identity count, ID type coverage (HEM, UID2, RampID, PPID, DeviceID, Cookie), geographic distribution, confidence scores, device counts, and data quality metrics."
+      }
+    },
+    {
+      "tool_spec": {
+        "type": "cortex_analyst_text_to_sql",
+        "name": "query_pipeline_analytics",
+        "description": "Query pipeline run history and stage performance. Use for questions about pipeline run times, stage-level timing, slowest stages, processing trends, and recent run history."
+      }
+    },
+    {
+      "tool_spec": {
+        "type": "cortex_analyst_text_to_sql",
+        "name": "query_ml_pairs",
+        "description": "Query ML candidate pair analytics. Use for questions about merge candidates, ML scores, scoring distribution, ML tiers (MERGE_PERSON, HOUSEHOLD_LINK, CANDIDATE_ONLY), confidence levels, and deterministic anchors."
+      }
+    },
+    {
+      "tool_spec": {
+        "type": "cortex_analyst_text_to_sql",
+        "name": "query_operational_metrics",
+        "description": "Query pre-aggregated operational metrics. Use for questions about cluster counts and sizes, cluster data completeness (name/email coverage), and match rule performance (which rules produce the most matches)."
+      }
+    }
+  ],
+  "tool_resources": {
+    "query_identity_profiles": {
+      "execution_environment": {
+        "query_timeout": 299,
+        "type": "warehouse",
+        "warehouse": ""
+      },
+      "semantic_view": "SSP_360.APP.SV_IDENTITY_PROFILE"
+    },
+    "query_pipeline_analytics": {
+      "execution_environment": {
+        "query_timeout": 299,
+        "type": "warehouse",
+        "warehouse": ""
+      },
+      "semantic_view": "SSP_360.APP.SV_PIPELINE_ANALYTICS"
+    },
+    "query_ml_pairs": {
+      "execution_environment": {
+        "query_timeout": 299,
+        "type": "warehouse",
+        "warehouse": ""
+      },
+      "semantic_view": "SSP_360.APP.SV_ML_PAIRS"
+    },
+    "query_operational_metrics": {
+      "execution_environment": {
+        "query_timeout": 299,
+        "type": "warehouse",
+        "warehouse": ""
+      },
+      "semantic_view": "SSP_360.APP.SV_OPERATIONAL_METRICS"
+    }
+  }
+}

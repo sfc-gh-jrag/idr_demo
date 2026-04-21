@@ -1,0 +1,101 @@
+name: SV_PIPELINE_ANALYTICS
+description: Pipeline run analytics for the SSP identity resolution system. Each row
+  is a pipeline stage event with timing, run ID, and stage metadata. Use this to track
+  pipeline performance, identify slow stages, and monitor run history. PROCESSING_TIME_MS
+  is in milliseconds; divide by 1000 for seconds.
+custom_instructions: |-
+  Pipeline stages run in this order: consume_streams, standardize, custom_standardize, 
+  extract, match, cluster, ml_scoring, profile_index, golden_records.
+  
+  PROCESSING_TIME_MS is in milliseconds. Always divide by 1000 to show seconds.
+  Each pipeline run has a unique RUN_ID. To get the total run time, SUM the 
+  PROCESSING_TIME_MS for all IDR_STAGE_COMPLETE events with the same RUN_ID.
+  
+  EVENT_TYPE values:
+  - IDR_STAGE_COMPLETE: A pipeline stage finished
+  - IDR_STAGE_START: A pipeline stage started
+  - IDR_COMPLETE: The entire pipeline run completed
+  
+  When asked about "the last run" or "most recent run", use the run with the 
+  MAX(EVENT_TIMESTAMP). When asked about "slowest stage", compare AVG or MAX 
+  of PROCESSING_TIME_MS grouped by STAGE_NAME.
+tables:
+  - name: V_PIPELINE_RUNS
+    base_table:
+      database: SSP_360
+      schema: APP
+      table: V_PIPELINE_RUNS
+    dimensions:
+      - name: EVENT_ID
+        expr: EVENT_ID
+        data_type: VARCHAR
+        description: Unique event identifier
+      - name: EVENT_TYPE
+        expr: EVENT_TYPE
+        data_type: VARCHAR
+        description: "Event type: IDR_STAGE_COMPLETE, IDR_STAGE_START, IDR_COMPLETE"
+      - name: EVENT_SOURCE
+        expr: EVENT_SOURCE
+        data_type: VARCHAR
+        description: Source procedure that generated the event
+      - name: RUN_ID
+        expr: RUN_ID
+        data_type: VARCHAR
+        description: Unique pipeline run identifier (groups all stages in one execution)
+      - name: TASK_QUERY_ID
+        expr: TASK_QUERY_ID
+        data_type: VARCHAR
+        description: Snowflake task query ID
+      - name: STAGE_NAME
+        expr: STAGE_NAME
+        data_type: VARCHAR
+        description: "Pipeline stage name (consume_streams, standardize, extract, match, cluster, ml_scoring, etc.)"
+      - name: STAGE_STATUS
+        expr: STAGE_STATUS
+        data_type: VARCHAR
+        description: Stage execution status (SUCCESS, etc.)
+      - name: PAIRS_SCORED
+        expr: PAIRS_SCORED
+        data_type: NUMBER
+        description: Number of ML pairs scored in this stage (ml_scoring stage only)
+      - name: TOTAL_ROWS
+        expr: TOTAL_ROWS
+        data_type: NUMBER
+        description: Total rows processed in this stage
+      - name: TABLES_CONSUMED
+        expr: TABLES_CONSUMED
+        data_type: NUMBER
+        description: Number of stream tables consumed (consume_streams stage only)
+    time_dimensions:
+      - name: EVENT_TIMESTAMP
+        expr: EVENT_TIMESTAMP
+        data_type: TIMESTAMP_NTZ
+        description: When the event occurred
+    facts:
+      - name: PROCESSING_TIME_MS
+        expr: PROCESSING_TIME_MS
+        data_type: NUMBER
+        description: Processing time in milliseconds
+verified_queries:
+  - name: recent_stage_timing
+    question: What are the processing times for each stage in the most recent pipeline
+      runs?
+    sql: SELECT RUN_ID, STAGE_NAME, PROCESSING_TIME_MS / 1000.0 AS PROCESSING_TIME_SECONDS,
+      EVENT_TIMESTAMP FROM v_pipeline_runs WHERE EVENT_TYPE = 'IDR_STAGE_COMPLETE'
+      ORDER BY EVENT_TIMESTAMP DESC LIMIT 20
+    verified_at: 1775512642
+    verified_by: Semantic Model Generator
+  - name: slowest_stage
+    question: Which pipeline stage is the slowest on average?
+    sql: SELECT STAGE_NAME, AVG(PROCESSING_TIME_MS / 1000.0) AS avg_seconds, MAX(PROCESSING_TIME_MS
+      / 1000.0) AS max_seconds FROM v_pipeline_runs WHERE EVENT_TYPE = 'IDR_STAGE_COMPLETE'
+      GROUP BY STAGE_NAME ORDER BY avg_seconds DESC
+    verified_at: 1775512642
+    verified_by: Semantic Model Generator
+  - name: run_history
+    question: What is the total runtime for the last 10 pipeline runs?
+    sql: SELECT RUN_ID, SUM(PROCESSING_TIME_MS) / 1000.0 AS total_seconds, MIN(EVENT_TIMESTAMP)
+      AS started_at FROM v_pipeline_runs WHERE EVENT_TYPE = 'IDR_STAGE_COMPLETE' GROUP
+      BY RUN_ID ORDER BY started_at DESC LIMIT 10
+    verified_at: 1775512642
+    verified_by: Semantic Model Generator

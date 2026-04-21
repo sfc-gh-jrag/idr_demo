@@ -1,0 +1,12 @@
+USE ROLE SYSADMIN;
+
+CREATE OR REPLACE PROCEDURE TRAVEL_360.APP.SP_CUSTOM_STANDARDIZE()
+RETURNS VARCHAR
+LANGUAGE JAVASCRIPT
+EXECUTE AS CALLER
+AS
+$$
+    // Travel 360 custom standardization hook
+    // Not needed — core SP_STANDARDIZE_DATA handles flat columns via IDR_CORE_STANDARDIZATION_RULES
+    return "SP_CUSTOM_STANDARDIZE: no-op (core handles Travel 360)";
+$$;

@@ -1,0 +1,13 @@
+use_case: __USE_CASE_NAME__
+display_name: __DISPLAY_NAME__
+deployment_db: __DATABASE_NAME__
+description: __DESCRIPTION__
+
+bronze_tables: []
+std_tables: []
+gold_tables: []
+
+streams: []
+
+reset_sp: SILVER.SP_RESET_IDR
+warehouse: __WAREHOUSE__

@@ -1,0 +1,393 @@
+name: TRAVELER_SEGMENTATION
+description: Semantic view for audience segmentation and traveler analytics. Links travelers to bookings via IDR clusters. Includes flight route information for origin/destination queries.
+
+custom_instructions: |
+  When users refer to cities for ORIGIN or DESTINATION airports, automatically map them to the corresponding airport codes:
+  - San Francisco or SF = SFO
+  - Los Angeles or LA = LAX  
+  - New York or NYC or New York City = JFK
+  - Chicago or OHare = ORD
+  - Dallas or Dallas Fort Worth = DFW
+  - Atlanta = ATL
+  - Denver = DEN
+  - Seattle = SEA
+  - Miami = MIA
+  - Boston = BOS
+  - Phoenix = PHX
+  - Las Vegas or Vegas = LAS
+  - Orlando = MCO
+  - Newark or New Jersey = EWR
+  - Charlotte = CLT
+
+  For all monetary values (revenue, price, fare, amount, spend, cost), format them as currency using TO_CHAR with the format '$999,999,999.00' or CONCAT('$', TO_CHAR(value, '999,999,999.00')). Always display monetary columns with a dollar sign and two decimal places.
+
+tables:
+  - name: TRAVELER_PROFILE
+    description: Golden record for each resolved traveler identity with unified demographics and summary metrics.
+    base_table:
+      database: IDR_DEMO
+      schema: RESOLVED
+      table: TRAVELER_PROFILE
+    primary_key: TRAVELER_ID
+    dimensions:
+      - name: TRAVELER_ID
+        description: Unique identifier for the resolved traveler profile
+        expr: TRAVELER_ID
+        data_type: VARCHAR
+      - name: FULL_NAME
+        description: Full name of the traveler
+        expr: FULL_NAME
+        data_type: VARCHAR
+      - name: LOYALTY_TIER
+        synonyms:
+          - tier
+          - membership level
+          - status
+        description: Current loyalty membership tier
+        expr: LOYALTY_TIER
+        data_type: VARCHAR
+      - name: ADDRESS_CITY
+        synonyms:
+          - city
+          - home city
+        description: City where the traveler resides
+        expr: ADDRESS_CITY
+        data_type: VARCHAR
+      - name: ADDRESS_STATE
+        synonyms:
+          - state
+          - home state
+          - province
+        description: State or province where the traveler resides
+        expr: ADDRESS_STATE
+        data_type: VARCHAR
+      - name: ADDRESS_COUNTRY
+        synonyms:
+          - country
+          - home country
+        description: Country where the traveler resides
+        expr: ADDRESS_COUNTRY
+        data_type: VARCHAR
+    facts:
+      - name: LIFETIME_MILES
+        description: Total miles earned across all time
+        expr: LIFETIME_MILES
+        data_type: NUMBER
+      - name: TOTAL_BOOKINGS
+        description: Total number of bookings made by this traveler
+        expr: TOTAL_BOOKINGS
+        data_type: NUMBER
+    metrics:
+      - name: TRAVELER_COUNT
+        synonyms:
+          - number of travelers
+          - count of travelers
+          - how many travelers
+        description: Total number of unique travelers
+        expr: COUNT(DISTINCT TRAVELER_ID)
+      - name: AVG_BOOKINGS_PER_TRAVELER
+        description: Average number of bookings per traveler
+        expr: AVG(TOTAL_BOOKINGS)
+
+  - name: TRAVELER_BOOKING_BRIDGE
+    description: Bridge table linking travelers to their bookings via IDR clusters.
+    base_table:
+      database: IDR_DEMO
+      schema: APP
+      table: TRAVELER_BOOKING_BRIDGE
+    primary_key:
+      - TRAVELER_ID
+      - BOOKING_ID
+    dimensions:
+      - name: TRAVELER_ID
+        description: Reference to traveler profile
+        expr: TRAVELER_ID
+        data_type: VARCHAR
+      - name: BOOKING_ID
+        description: Reference to booking
+        expr: BOOKING_ID
+        data_type: VARCHAR
+
+  - name: BOOKING_ENRICHED
+    description: Individual flight booking records with flight dates, fares, and status.
+    base_table:
+      database: IDR_DEMO
+      schema: APP
+      table: BOOKING_ENRICHED
+    primary_key: BOOKING_ID
+    dimensions:
+      - name: BOOKING_ID
+        description: Unique booking identifier
+        expr: BOOKING_ID
+        data_type: VARCHAR
+      - name: PNR
+        synonyms:
+          - record locator
+          - confirmation number
+        description: Passenger Name Record
+        expr: PNR
+        data_type: VARCHAR
+      - name: CABIN_CLASS
+        synonyms:
+          - class
+          - travel class
+          - service class
+        description: Cabin class of booking
+        expr: CABIN_CLASS
+        data_type: VARCHAR
+      - name: BOOKING_CHANNEL
+        synonyms:
+          - channel
+          - purchase channel
+        description: Channel used to make booking
+        expr: BOOKING_CHANNEL
+        data_type: VARCHAR
+      - name: BOOKING_STATUS
+        synonyms:
+          - status
+          - reservation status
+        description: Current status of the booking (Confirmed, Checked-In, Boarded, Completed, Cancelled)
+        expr: BOOKING_STATUS
+        data_type: VARCHAR
+      - name: FLIGHT_DATE
+        synonyms:
+          - departure date
+          - travel date
+          - flight day
+          - scheduled date
+          - upcoming flight date
+        description: Date of the flight
+        expr: FLIGHT_DATE
+        data_type: DATE
+      - name: FARE_CLASS
+        description: Fare class code
+        expr: FARE_CLASS
+        data_type: VARCHAR
+      - name: PAYMENT_METHOD
+        description: Payment method used
+        expr: PAYMENT_METHOD
+        data_type: VARCHAR
+      - name: GDS_SOURCE
+        synonyms:
+          - booking system
+        description: Global Distribution System source
+        expr: GDS_SOURCE
+        data_type: VARCHAR
+      - name: FLIGHT_ID
+        description: Reference to the flight
+        expr: FLIGHT_ID
+        data_type: VARCHAR
+    facts:
+      - name: TOTAL_AMOUNT
+        synonyms:
+          - booking amount
+          - fare
+          - ticket price
+        description: Total booking amount
+        expr: TOTAL_AMOUNT
+        data_type: NUMBER
+      - name: BASE_FARE
+        description: Base fare before taxes and fees
+        expr: BASE_FARE
+        data_type: NUMBER
+      - name: TAXES_FEES
+        description: Taxes and fees
+        expr: TAXES_FEES
+        data_type: NUMBER
+    metrics:
+      - name: BOOKING_COUNT
+        synonyms:
+          - number of bookings
+          - how many bookings
+          - total bookings
+        description: Total number of bookings
+        expr: COUNT(DISTINCT BOOKING_ID)
+      - name: TOTAL_REVENUE
+        synonyms:
+          - total spend
+          - revenue
+          - total sales
+        description: Total revenue from bookings
+        expr: SUM(TOTAL_AMOUNT)
+      - name: AVG_BOOKING_VALUE
+        synonyms:
+          - average fare
+          - average ticket price
+        description: Average booking value
+        expr: AVG(TOTAL_AMOUNT)
+
+  - name: LOYALTY_MEMBER
+    description: Loyalty program membership details including tier, miles, and enrollment info.
+    base_table:
+      database: IDR_DEMO
+      schema: RAW_DATA
+      table: LOYALTY_MEMBER
+    primary_key: LOYALTY_ID
+    dimensions:
+      - name: LOYALTY_ID
+        description: Unique loyalty member identifier
+        expr: LOYALTY_ID
+        data_type: VARCHAR
+      - name: TIER
+        synonyms:
+          - loyalty tier from program
+        description: Loyalty tier
+        expr: TIER
+        data_type: VARCHAR
+      - name: PREFERRED_AIRPORT
+        synonyms:
+          - home airport
+        description: Member's preferred home airport
+        expr: PREFERRED_AIRPORT
+        data_type: VARCHAR
+      - name: ENROLLMENT_DATE
+        description: Date member enrolled in loyalty program
+        expr: ENROLLMENT_DATE
+        data_type: DATE
+      - name: TIER_EXPIRY_DATE
+        description: Date current tier expires
+        expr: TIER_EXPIRY_DATE
+        data_type: DATE
+    facts:
+      - name: YTD_MILES
+        synonyms:
+          - year to date miles
+          - miles this year
+        description: Miles earned year to date
+        expr: YTD_MILES
+        data_type: NUMBER
+
+  - name: FLIGHT
+    description: Flight schedule and route information including origin and destination airports.
+    base_table:
+      database: IDR_DEMO
+      schema: RAW_DATA
+      table: FLIGHT
+    primary_key: FLIGHT_ID
+    dimensions:
+      - name: FLIGHT_ID
+        description: Unique flight identifier
+        expr: FLIGHT_ID
+        data_type: VARCHAR
+      - name: FLIGHT_NUMBER
+        synonyms:
+          - flight num
+        description: Airline flight number (e.g., UA1234, DL890)
+        expr: FLIGHT_NUMBER
+        data_type: VARCHAR
+      - name: ORIGIN
+        synonyms:
+          - departure airport
+          - origin airport
+          - departing from
+          - flying out of
+          - from airport
+        description: Airport code where the flight departs from (e.g., SFO, JFK, LAX)
+        expr: ORIGIN
+        data_type: VARCHAR
+      - name: DESTINATION
+        synonyms:
+          - arrival airport
+          - destination airport
+          - arriving at
+          - flying to
+          - to airport
+        description: Airport code where the flight arrives (e.g., SFO, JFK, LAX)
+        expr: DESTINATION
+        data_type: VARCHAR
+      - name: OPERATING_CARRIER
+        synonyms:
+          - airline
+          - carrier
+          - airline name
+        description: Airline operating the flight (e.g., United, Delta, American)
+        expr: OPERATING_CARRIER
+        data_type: VARCHAR
+      - name: STATUS
+        synonyms:
+          - flight status
+        description: Current status of the flight
+        expr: STATUS
+        data_type: VARCHAR
+    time_dimensions:
+      - name: DEPARTURE_TIME
+        synonyms:
+          - flight time
+          - departure
+        description: Scheduled departure time
+        expr: DEPARTURE_TIME
+        data_type: TIMESTAMP
+      - name: ARRIVAL_TIME
+        description: Scheduled arrival time
+        expr: ARRIVAL_TIME
+        data_type: TIMESTAMP
+
+relationships:
+  - name: traveler_to_loyalty
+    left_table: TRAVELER_PROFILE
+    right_table: LOYALTY_MEMBER
+    relationship_columns:
+      - left_column: PRIMARY_LOYALTY_ID
+        right_column: LOYALTY_ID
+    join_type: left_outer
+    relationship_type: many_to_one
+
+  - name: bridge_to_booking
+    left_table: TRAVELER_BOOKING_BRIDGE
+    right_table: BOOKING_ENRICHED
+    relationship_columns:
+      - left_column: BOOKING_ID
+        right_column: BOOKING_ID
+    join_type: inner
+    relationship_type: many_to_one
+
+  - name: bridge_to_traveler
+    left_table: TRAVELER_BOOKING_BRIDGE
+    right_table: TRAVELER_PROFILE
+    relationship_columns:
+      - left_column: TRAVELER_ID
+        right_column: TRAVELER_ID
+    join_type: inner
+    relationship_type: many_to_one
+
+  - name: booking_to_flight
+    left_table: BOOKING_ENRICHED
+    right_table: FLIGHT
+    relationship_columns:
+      - left_column: FLIGHT_ID
+        right_column: FLIGHT_ID
+    join_type: left_outer
+    relationship_type: many_to_one
+
+verified_queries:
+  - name: travelers_with_upcoming_flights
+    question: Show travelers with upcoming flights
+    use_as_onboarding_question: true
+    sql: |
+      SELECT DISTINCT tp.TRAVELER_ID, tp.FULL_NAME, tp.LOYALTY_TIER
+      FROM IDR_DEMO.RESOLVED.TRAVELER_PROFILE tp
+      JOIN IDR_DEMO.APP.TRAVELER_BOOKING_BRIDGE tbb ON tp.TRAVELER_ID = tbb.TRAVELER_ID
+      JOIN IDR_DEMO.APP.BOOKING_ENRICHED be ON tbb.BOOKING_ID = be.BOOKING_ID
+      WHERE be.IS_UPCOMING = TRUE
+    answer: Returns unique travelers (not bookings) who have at least one upcoming flight.
+    
+  - name: upcoming_flight_bookings
+    question: Show upcoming flight bookings with traveler details
+    sql: |
+      SELECT tp.TRAVELER_ID, tp.FULL_NAME, be.BOOKING_ID, be.FLIGHT_DATE, be.DESTINATION_CITY
+      FROM IDR_DEMO.RESOLVED.TRAVELER_PROFILE tp
+      JOIN IDR_DEMO.APP.TRAVELER_BOOKING_BRIDGE tbb ON tp.TRAVELER_ID = tbb.TRAVELER_ID
+      JOIN IDR_DEMO.APP.BOOKING_ENRICHED be ON tbb.BOOKING_ID = be.BOOKING_ID
+      WHERE be.IS_UPCOMING = TRUE
+    answer: Returns each booking row (traveler may appear multiple times if they have multiple bookings).
+
+  - name: travelers_flying_from_sfo
+    question: Show travelers with flights departing from San Francisco
+    sql: |
+      SELECT DISTINCT tp.TRAVELER_ID, tp.FULL_NAME, tp.LOYALTY_TIER, f.ORIGIN, f.DESTINATION
+      FROM IDR_DEMO.RESOLVED.TRAVELER_PROFILE tp
+      JOIN IDR_DEMO.APP.TRAVELER_BOOKING_BRIDGE tbb ON tp.TRAVELER_ID = tbb.TRAVELER_ID
+      JOIN IDR_DEMO.APP.BOOKING_ENRICHED be ON tbb.BOOKING_ID = be.BOOKING_ID
+      JOIN IDR_DEMO.RAW_DATA.FLIGHT f ON be.FLIGHT_ID = f.FLIGHT_ID
+      WHERE f.ORIGIN = 'SFO'
+    answer: Returns travelers with bookings on flights departing from SFO.

@@ -1,0 +1,47 @@
+-- ============================================================================
+-- Reset SP Template
+-- Deploy to: <DB>.SILVER.SP_RESET_IDR()
+-- Calls IDR.PROCEDURES.SP_RESET_IDR_CORE(DB) for shared SILVER cleanup,
+-- then handles use-case-specific BRONZE/GOLD teardown.
+-- ============================================================================
+
+CREATE OR REPLACE PROCEDURE SILVER.SP_RESET_IDR(DEPLOYMENT_DB VARCHAR)
+RETURNS VARCHAR
+LANGUAGE JAVASCRIPT
+EXECUTE AS CALLER
+AS
+$$
+    var DB = DEPLOYMENT_DB;
+    
+    // 1. Pause your use-case task
+    snowflake.execute({sqlText: "ALTER TASK " + DB + ".APP.__TASK_NAME__ SUSPEND"});
+    
+    // 2. Truncate BRONZE tables
+    // TODO: Add your bronze tables
+    // snowflake.execute({sqlText: "TRUNCATE TABLE " + DB + ".BRONZE.__TABLE__"});
+    
+    // 3. Reset shared SILVER tables
+    var coreResult = snowflake.execute({sqlText: "CALL IDR.PROCEDURES.SP_RESET_IDR_CORE('" + DB + "')"});
+    coreResult.next();
+    
+    // 4. Truncate use-case-specific STD_* tables
+    // TODO: Add your STD tables
+    // snowflake.execute({sqlText: "TRUNCATE TABLE " + DB + ".SILVER.STD___TABLE__"});
+    
+    // 5. Reset streams
+    // IMPORTANT: Stream names MUST follow <TABLE_NAME>_STREAM convention.
+    // SP_STANDARDIZE_DATA constructs: <DB>.BRONZE.<TABLE_NAME>_STREAM
+    // e.g. table SSP_BID_REQUEST_RAW -> stream SSP_BID_REQUEST_RAW_STREAM
+    //      table BOOKING              -> stream BOOKING_STREAM
+    // The task WHEN clause must also reference these exact stream names.
+    // TODO: Recreate your streams
+    // snowflake.execute({sqlText: "CREATE OR REPLACE STREAM " + DB + ".BRONZE.__TABLE___STREAM ON TABLE " + DB + ".BRONZE.__TABLE__"});
+    
+    // 6. Recreate Dynamic Tables / Gold objects
+    // TODO: DROP and recreate your DTs
+    
+    // 7. Resume task
+    snowflake.execute({sqlText: "ALTER TASK " + DB + ".APP.__TASK_NAME__ RESUME"});
+    
+    return "IDR reset complete for " + DB;
+$$;

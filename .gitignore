@@ -1,0 +1,45 @@
+# --- All JS/TS package trees (root frontend + use-cases/*/frontend, etc.) ---
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/.vite/
+**/coverage/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Env (never commit secrets)
+.env
+.env.*
+!.env.example
+*.local
+
+# Python (backend / scripts)
+**/__pycache__/
+**/*.py[cod]
+**/*.pyo
+.Python
+**/.venv/
+**/venv/
+**/.eggs/
+**/*.egg-info/
+
+# Snowflake Cortex (local plans, conversations, semantic view working files)
+.snowflake/cortex/
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

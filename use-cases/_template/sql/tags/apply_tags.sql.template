@@ -1,0 +1,15 @@
+-- ============================================================================
+-- Apply Tags Template
+-- Apply IDR tags to your BRONZE tables so the engine discovers them.
+-- The IDR_INCLUDE tag is required for automatic table discovery.
+-- ============================================================================
+
+-- ALTER TABLE BRONZE.__TABLE__ SET TAG SILVER.IDR_INCLUDE = 'TRUE';
+-- ALTER TABLE BRONZE.__TABLE__ SET TAG SILVER.IDR_SOURCE_ROLE = '__ROLE__';
+-- ALTER TABLE BRONZE.__TABLE__ SET TAG SILVER.IDR_PRIORITY = '__N__';
+-- ALTER TABLE BRONZE.__TABLE__ SET TAG SILVER.IDR_PRIMARY_KEY = '__PK_COLUMN__';
+
+-- Column-level tags:
+-- ALTER TABLE BRONZE.__TABLE__ MODIFY COLUMN __COL__ SET TAG SILVER.IDR_IDENTIFIER = 'EMAIL';
+-- ALTER TABLE BRONZE.__TABLE__ MODIFY COLUMN __COL__ SET TAG SILVER.IDR_IDENTIFIER = 'PHONE';
+-- ALTER TABLE BRONZE.__TABLE__ MODIFY COLUMN __COL__ SET TAG SILVER.IDR_IDENTIFIER = 'NAME_FIRST';

@@ -1,0 +1,129 @@
+name: SV_ML_PAIRS
+description: 'ML candidate pair analytics for identity resolution. Each row is a candidate
+  pair of clusters being evaluated for potential merge. Key fields: ML_SCORE (0-1
+  probability), ML_TIER (MERGE_PERSON, HOUSEHOLD_LINK, CANDIDATE_ONLY), STATUS (PENDING,
+  SCORED, STALE), CONFIDENCE_LEVEL (CANDIDATE, PROVISIONAL, RESOLVED). Use this to
+  analyze merge candidates, scoring distribution, and ML pipeline quality.'
+custom_instructions: |-
+  ML_TIER values and meanings:
+  - MERGE_PERSON: High confidence these clusters represent the same person
+  - HOUSEHOLD_LINK: Clusters linked at the household level
+  - CANDIDATE_ONLY: Low confidence, needs more evidence
+  
+  STATUS values:
+  - PENDING: Not yet scored by ML model
+  - SCORED: ML model has assigned a score
+  - STALE: Previously scored but needs re-evaluation
+  
+  CONFIDENCE_LEVEL values:
+  - CANDIDATE: Initial candidate, unconfirmed
+  - PROVISIONAL: Some supporting evidence
+  - RESOLVED: High confidence, confirmed by ML
+  
+  ML_SCORE ranges from 0.0 to 1.0 (higher = more likely to be the same entity).
+  HAS_DETERMINISTIC_ANCHOR means the pair shares a deterministic identifier (e.g., same email hash).
+  EVIDENCE_VELOCITY measures how quickly new evidence is accumulating for this pair.
+tables:
+  - name: IDR_ML_CANDIDATE_PAIRS
+    base_table:
+      database: SSP_360
+      schema: SILVER
+      table: IDR_ML_CANDIDATE_PAIRS
+    dimensions:
+      - name: PAIR_ID
+        expr: PAIR_ID
+        data_type: VARCHAR
+        description: Unique pair identifier
+      - name: CLUSTER_ID_A
+        expr: CLUSTER_ID_A
+        data_type: VARCHAR
+        description: First cluster in the candidate pair
+      - name: CLUSTER_ID_B
+        expr: CLUSTER_ID_B
+        data_type: VARCHAR
+        description: Second cluster in the candidate pair
+      - name: FINGERPRINT_OVERLAP_COUNT
+        expr: FINGERPRINT_OVERLAP_COUNT
+        data_type: NUMBER
+        description: Number of shared device fingerprints between clusters
+      - name: STATUS
+        expr: STATUS
+        data_type: VARCHAR
+        description: "Pair status: PENDING, SCORED, or STALE"
+      - name: CONFIDENCE_LEVEL
+        expr: CONFIDENCE_LEVEL
+        data_type: VARCHAR
+        description: "Confidence level: CANDIDATE, PROVISIONAL, or RESOLVED"
+      - name: DISTINCT_DAY_COUNT
+        expr: DISTINCT_DAY_COUNT
+        data_type: NUMBER
+        description: Number of distinct days with overlapping evidence
+      - name: DISTINCT_SESSION_COUNT
+        expr: DISTINCT_SESSION_COUNT
+        data_type: NUMBER
+        description: Number of distinct sessions with overlapping evidence
+      - name: HAS_DETERMINISTIC_ANCHOR
+        expr: HAS_DETERMINISTIC_ANCHOR
+        data_type: BOOLEAN
+        description: Whether this pair shares a deterministic identifier
+      - name: ML_TIER
+        expr: ML_TIER
+        data_type: VARCHAR
+        description: "ML classification tier: MERGE_PERSON, HOUSEHOLD_LINK, or CANDIDATE_ONLY"
+    time_dimensions:
+      - name: FIRST_OVERLAP_AT
+        expr: FIRST_OVERLAP_AT
+        data_type: TIMESTAMP_NTZ
+        description: First time the clusters had overlapping evidence
+      - name: LAST_OVERLAP_AT
+        expr: LAST_OVERLAP_AT
+        data_type: TIMESTAMP_NTZ
+        description: Most recent overlap
+      - name: CREATED_AT
+        expr: CREATED_AT
+        data_type: TIMESTAMP_NTZ
+        description: When the pair was first created
+      - name: UPDATED_AT
+        expr: UPDATED_AT
+        data_type: TIMESTAMP_NTZ
+        description: Last update timestamp
+      - name: LAST_EVIDENCE_AT
+        expr: LAST_EVIDENCE_AT
+        data_type: TIMESTAMP_NTZ
+        description: When the most recent evidence was observed
+    facts:
+      - name: ML_SCORE
+        expr: ML_SCORE
+        data_type: FLOAT
+        description: ML model probability score (0.0 to 1.0)
+      - name: EVIDENCE_VELOCITY
+        expr: EVIDENCE_VELOCITY
+        data_type: FLOAT
+        description: Rate of new evidence accumulation for this pair
+verified_queries:
+  - name: pairs_by_tier_status
+    question: How many candidate pairs are there by tier and status, and what are
+      their average scores?
+    sql: SELECT ML_TIER, STATUS, COUNT(*) AS pair_count, AVG(ML_SCORE) AS avg_score
+      FROM idr_ml_candidate_pairs GROUP BY ML_TIER, STATUS
+    verified_at: 1775512632
+    verified_by: Semantic Model Generator
+  - name: high_score_pairs
+    question: How many candidate pairs have a machine learning score of 0.8 or higher?
+    sql: SELECT COUNT(*) AS high_score_pairs FROM idr_ml_candidate_pairs WHERE ML_SCORE
+      >= 0.8
+    verified_at: 1775512632
+    verified_by: Semantic Model Generator
+  - name: confidence_breakdown
+    question: What is the distribution of candidate pairs across different confidence
+      levels and their average ML scores?
+    sql: SELECT CONFIDENCE_LEVEL, COUNT(*) AS cnt, AVG(ML_SCORE) AS avg_score FROM
+      idr_ml_candidate_pairs GROUP BY CONFIDENCE_LEVEL
+    verified_at: 1775512632
+    verified_by: Semantic Model Generator
+  - name: deterministic_anchor_count
+    question: How many candidate pairs have a deterministic anchor?
+    sql: SELECT COUNT(CASE WHEN HAS_DETERMINISTIC_ANCHOR = TRUE THEN 1 END) AS with_anchor,
+      COUNT(*) AS total FROM idr_ml_candidate_pairs
+    verified_at: 1775512632
+    verified_by: Semantic Model Generator

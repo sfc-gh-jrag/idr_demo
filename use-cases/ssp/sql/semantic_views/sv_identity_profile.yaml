@@ -1,0 +1,130 @@
+name: SV_IDENTITY_PROFILE
+description: Identity resolution profile analytics. Each row represents a resolved
+  identity with primary identifiers (HEM, UID2, RampID, DeviceID, Cookie, PPID), geographic
+  info, and quality metrics (device count, ID type count, source count, confidence
+  score). Use this to analyze the identity graph composition, coverage by ID type,
+  geographic distribution, and data quality.
+custom_instructions: |-
+  Key terminology:
+  - HEM = Hashed Email (SHA-256 of lowercased email)
+  - UID2 = Unified ID 2.0 (The Trade Desk's universal identifier)
+  - RampID = LiveRamp's identity identifier
+  - PPID = Publisher-Provided ID
+  - DEVICE_ID = Mobile advertising device ID (IDFA/GAID)
+  - COOKIE = Browser cookie identifier
+  - Identity = A resolved person/entity combining multiple IDs across sources
+  - CONFIDENCE_SCORE ranges from 0.0 to 1.0 (higher is better)
+  
+  When asked about "coverage" or "fill rate", calculate as:
+    COUNT(column IS NOT NULL) / COUNT(*) * 100
+  
+  When asked about identity types or ID types, refer to the PRIMARY_* columns.
+  DEVICE_COUNT is the number of distinct devices linked to an identity.
+  SOURCE_COUNT is the number of distinct data sources contributing to an identity.
+tables:
+  - name: IDR_CORE_IDENTITY_PROFILE
+    base_table:
+      database: SSP_360
+      schema: GOLD
+      table: IDR_CORE_IDENTITY_PROFILE
+    dimensions:
+      - name: IDENTITY_ID
+        expr: IDENTITY_ID
+        data_type: VARCHAR
+        description: Unique resolved identity identifier
+      - name: PRIMARY_HEM
+        expr: PRIMARY_HEM
+        data_type: VARCHAR
+        description: Primary hashed email (SHA-256)
+      - name: PRIMARY_UID2
+        expr: PRIMARY_UID2
+        data_type: VARCHAR
+        description: Primary Unified ID 2.0
+      - name: PRIMARY_RAMPID
+        expr: PRIMARY_RAMPID
+        data_type: VARCHAR
+        description: Primary LiveRamp RampID
+      - name: PRIMARY_DEVICE_ID
+        expr: PRIMARY_DEVICE_ID
+        data_type: VARCHAR
+        description: Primary mobile device ID (IDFA/GAID)
+      - name: PRIMARY_COOKIE
+        expr: PRIMARY_COOKIE
+        data_type: VARCHAR
+        description: Primary browser cookie
+      - name: PRIMARY_PPID
+        expr: PRIMARY_PPID
+        data_type: VARCHAR
+        description: Primary publisher-provided ID
+      - name: DEVICE_COUNT
+        expr: DEVICE_COUNT
+        data_type: NUMBER
+        description: Number of distinct devices linked to this identity
+      - name: ID_TYPE_COUNT
+        expr: ID_TYPE_COUNT
+        data_type: NUMBER
+        description: Number of distinct identifier types for this identity
+      - name: SOURCE_COUNT
+        expr: SOURCE_COUNT
+        data_type: NUMBER
+        description: Number of distinct data sources contributing to this identity
+      - name: GEO_COUNTRY
+        expr: GEO_COUNTRY
+        data_type: VARCHAR
+        description: Country of the identity
+      - name: GEO_METRO
+        expr: GEO_METRO
+        data_type: VARCHAR
+        description: Metro area / DMA of the identity
+    time_dimensions:
+      - name: FIRST_SEEN
+        expr: FIRST_SEEN
+        data_type: TIMESTAMP_NTZ
+        description: Timestamp of first observation
+      - name: LAST_SEEN
+        expr: LAST_SEEN
+        data_type: TIMESTAMP_NTZ
+        description: Timestamp of most recent observation
+      - name: RESOLVED_AT
+        expr: RESOLVED_AT
+        data_type: TIMESTAMP_NTZ
+        description: Timestamp when the identity was resolved
+    facts:
+      - name: CONFIDENCE_SCORE
+        expr: CONFIDENCE_SCORE
+        data_type: FLOAT
+        description: Identity resolution confidence score (0.0 to 1.0)
+verified_queries:
+  - name: total_identities
+    question: How many resolved identities do we have?
+    sql: SELECT COUNT(*) AS total_identities FROM idr_core_identity_profile
+    verified_at: 1775512574
+    verified_by: Semantic Model Generator
+  - name: hem_coverage
+    question: What percentage of profiles have a hashed email?
+    sql: SELECT COUNT(CASE WHEN NOT PRIMARY_HEM IS NULL THEN 1 END) * 100.0 / COUNT(*)
+      AS hem_pct FROM idr_core_identity_profile
+    verified_at: 1775512574
+    verified_by: Semantic Model Generator
+  - name: top_metros
+    question: Which metro areas have the highest number of resolved identities?
+    sql: SELECT GEO_METRO, COUNT(*) AS identity_count FROM idr_core_identity_profile
+      WHERE NOT GEO_METRO IS NULL GROUP BY GEO_METRO ORDER BY identity_count DESC
+      LIMIT 10
+    verified_at: 1775512574
+    verified_by: Semantic Model Generator
+  - name: avg_metrics
+    question: What is the average device count, ID type count, and confidence score
+      per identity?
+    sql: SELECT AVG(DEVICE_COUNT) AS avg_devices, AVG(ID_TYPE_COUNT) AS avg_id_types,
+      AVG(CONFIDENCE_SCORE) AS avg_confidence FROM idr_core_identity_profile
+    verified_at: 1775512574
+    verified_by: Semantic Model Generator
+  - name: confidence_distribution
+    question: What is the distribution of identity profiles across different confidence
+      levels?
+    sql: SELECT CASE WHEN CONFIDENCE_SCORE >= 0.9 THEN 'HIGH' WHEN CONFIDENCE_SCORE
+      >= 0.7 THEN 'MEDIUM' ELSE 'LOW' END AS confidence_band, COUNT(*) AS cnt FROM
+      idr_core_identity_profile GROUP BY confidence_band
+    verified_at: 1775512574
+    verified_by: Semantic Model Generator

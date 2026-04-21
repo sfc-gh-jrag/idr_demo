@@ -1,0 +1,18 @@
+use_case: subscriber_360
+display_name: Subscriber 360
+deployment_db: SUBSCRIBER_360
+description: Media & Entertainment subscriber identity resolution across content and engagement systems
+
+bronze_tables: []
+
+silver_schemas:
+  - SUBSCRIBER.CONTENT
+  - SUBSCRIBER.ENGAGEMENT
+
+notes: |
+  Current subscriber_schema.sql creates tables in the SUBSCRIBER schema and
+  populates them with INSERT...SELECT from IDR_DEMO.BRONZE.BOOKING / FLIGHT.
+  Run after Travel bronze data is loaded in the same database, or replace
+  population scripts with native streaming sources.
+
+frontend_industry: ME

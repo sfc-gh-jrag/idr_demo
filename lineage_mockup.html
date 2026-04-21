@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Lineage View Mockup</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; padding: 40px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { margin-bottom: 8px; color: #1a1a2e; }
+    .subtitle { color: #666; margin-bottom: 30px; font-size: 14px; }
+    
+    .card { background: white; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .card-title { font-weight: 600; color: #1a1a2e; display: flex; align-items: center; gap: 8px; }
+    .cluster-id { font-family: monospace; font-size: 12px; color: #666; background: #f0f0f0; padding: 4px 8px; border-radius: 4px; }
+    
+    .event { position: relative; padding-left: 50px; padding-bottom: 30px; }
+    .event:last-child { padding-bottom: 0; }
+    .event::before { content: ''; position: absolute; left: 19px; top: 35px; bottom: 0; width: 2px; background: #e0e0e0; }
+    .event:last-child::before { display: none; }
+    
+    .event-icon { position: absolute; left: 0; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .event-icon.created { background: #e8f5e9; border: 2px solid #4caf50; }
+    .event-icon.merged { background: #fff3e0; border: 2px solid #ff9800; }
+    
+    .event-content { background: #fafafa; border: 1px solid #e8e8e8; border-radius: 8px; padding: 16px; }
+    .event-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .event-badge { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 12px; text-transform: uppercase; }
+    .badge-created { background: #e8f5e9; color: #2e7d32; }
+    .badge-merged { background: #fff3e0; color: #e65100; }
+    .event-time { font-size: 12px; color: #888; }
+    
+    .event-summary { font-size: 14px; color: #444; margin-bottom: 12px; }
+    
+    .records-toggle { font-size: 13px; color: #1976d2; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .records-toggle:hover { text-decoration: underline; }
+    
+    .merge-reason { background: #e3f2fd; border-left: 3px solid #1976d2; padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+    .merge-reason-title { font-size: 12px; font-weight: 600; color: #1565c0; margin-bottom: 4px; }
+    .merge-reason-text { font-size: 13px; color: #444; }
+    .bridge-record { font-family: monospace; background: #bbdefb; padding: 2px 6px; border-radius: 3px; }
+    
+    .diff-section { margin-top: 16px; }
+    .diff-title { font-size: 12px; font-weight: 600; color: #666; margin-bottom: 8px; text-transform: uppercase; }
+    
+    .diff-added { display: flex; align-items: center; gap: 12px; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 6px; padding: 10px 14px; }
+    .diff-icon { font-size: 18px; }
+    .diff-content { flex: 1; }
+    .diff-label { font-size: 11px; color: #2e7d32; font-weight: 600; }
+    .diff-record { font-size: 14px; color: #1b5e20; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .source-badge { font-size: 10px; background: #c8e6c9; padding: 2px 6px; border-radius: 3px; color: #2e7d32; }
+    
+    .records-list { margin-top: 12px; padding: 12px; background: #f5f5f5; border-radius: 6px; font-family: monospace; font-size: 11px; color: #666; display: none; }
+    .records-list.show { display: block; }
+    
+    .record-chip { display: inline-flex; align-items: center; gap: 4px; background: white; border: 1px solid #ddd; padding: 3px 8px; border-radius: 4px; margin: 2px; font-size: 11px; }
+    .record-chip .icon { font-size: 12px; }
+    .record-chip.new { background: #e8f5e9; border-color: #a5d6a7; color: #2e7d32; }
+    
+    .comparison { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: start; margin-top: 12px; }
+    .comparison-box { background: #f5f5f5; border-radius: 6px; padding: 12px; }
+    .comparison-box.after { background: #e8f5e9; }
+    .comparison-label { font-size: 11px; font-weight: 600; color: #666; margin-bottom: 8px; }
+    .comparison-box.after .comparison-label { color: #2e7d32; }
+    .comparison-count { font-size: 20px; font-weight: 600; color: #333; }
+    .comparison-arrow { font-size: 24px; color: #999; align-self: center; }
+    
+    .label { font-size: 12px; background: #f0f0f0; color: #666; padding: 4px 8px; border-radius: 4px; font-weight: 500; }
+    .label-current { margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Improved Lineage View</h1>
+    <p class="subtitle">Mockup showing proposed enhancements</p>
+    
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📜 Cluster Lineage</div>
+        <span class="cluster-id">Cluster: 954be8f4...</span>
+      </div>
+      
+      <!-- CREATED Event -->
+      <div class="event">
+        <div class="event-icon created">✓</div>
+        <div class="event-content">
+          <div class="event-header">
+            <span class="event-badge badge-created">Created</span>
+            <span class="event-time">2/28/2026, 8:47:41 PM</span>
+          </div>
+          <div class="event-summary">
+            Cluster created with <strong>14 booking records</strong> for Johnny Doe
+          </div>
+          <span class="records-toggle" onclick="document.getElementById('created-records').classList.toggle('show')">
+            ▶ Show 14 records
+          </span>
+          <div class="records-list" id="created-records">
+            <span class="record-chip"><span class="icon">✈️</span> BK0068</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0061</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0071</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0067</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0063</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0066</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0064</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0060</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0069</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0070</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0058</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0062</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0059</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0065</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- MERGED Event -->
+      <div class="event">
+        <div class="event-icon merged">⊕</div>
+        <div class="event-content">
+          <div class="event-header">
+            <div>
+              <span class="event-badge badge-merged">Merged</span>
+              <span class="label label-current">Current</span>
+            </div>
+            <span class="event-time">2/28/2026, 8:54:00 PM</span>
+          </div>
+          <div class="event-summary">
+            Absorbed cluster <code style="background:#fff3e0;padding:2px 6px;border-radius:3px;">75e4a2c1...</code> (+1 record)
+          </div>
+          
+          <!-- Merge Reason - NEW -->
+          <div class="merge-reason">
+            <div class="merge-reason-title">🔗 Why this merged</div>
+            <div class="merge-reason-text">
+              Bridge record <span class="bridge-record">BK0058</span> matched on <strong>EMAIL</strong> (john.doe.new@email.com) + <strong>DOB</strong> (1985-03-15)
+            </div>
+          </div>
+          
+          <!-- Visual Diff - NEW -->
+          <div class="diff-section">
+            <div class="diff-title">What changed</div>
+            <div class="diff-added">
+              <span class="diff-icon">➕</span>
+              <div class="diff-content">
+                <div class="diff-label">Added from cluster 75e4a2c1</div>
+                <div class="diff-record">
+                  <span>🎖️</span> LYL-NEW001 
+                  <span class="source-badge">LOYALTY</span>
+                  <span style="color:#666;font-size:12px;font-weight:normal;">John Doe • Silver • 45,000 miles</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Compact comparison -->
+          <div class="comparison">
+            <div class="comparison-box">
+              <div class="comparison-label">Before</div>
+              <div class="comparison-count">14 records</div>
+            </div>
+            <div class="comparison-arrow">→</div>
+            <div class="comparison-box after">
+              <div class="comparison-label">After</div>
+              <div class="comparison-count">15 records</div>
+            </div>
+          </div>
+          
+          <div style="margin-top:12px;">
+            <span class="records-toggle" onclick="document.getElementById('merged-records').classList.toggle('show')">
+              ▶ Show all 15 records
+            </span>
+          </div>
+          <div class="records-list" id="merged-records">
+            <span class="record-chip new"><span class="icon">🎖️</span> LYL-NEW001</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0058</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0060</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0061</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0062</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0063</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0064</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0065</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0066</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0067</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0068</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0069</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0070</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0071</span>
+            <span class="record-chip"><span class="icon">✈️</span> BK0059</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="card" style="background: #fffde7; border: 1px solid #fff59d;">
+      <h3 style="font-size: 14px; color: #f57f17; margin-bottom: 12px;">✨ Key Improvements</h3>
+      <ul style="font-size: 13px; color: #666; line-height: 1.8; padding-left: 20px;">
+        <li><strong>Merge Reason</strong> - Shows WHY clusters merged (bridge record + matching rules)</li>
+        <li><strong>Visual Diff</strong> - Highlights exactly what was added, with context (name, tier, miles)</li>
+        <li><strong>Collapsible Records</strong> - Raw IDs hidden by default, expandable on click</li>
+        <li><strong>Source Icons</strong> - ✈️ booking vs 🎖️ loyalty at a glance</li>
+        <li><strong>Compact Summary</strong> - "14 → 15 records" instead of showing all IDs</li>
+        <li><strong>New Record Highlight</strong> - Green chip for newly added records</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>

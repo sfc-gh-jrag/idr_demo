@@ -1,0 +1,28 @@
+use_case: travel_360
+display_name: Travel 360
+deployment_db: TRAVEL_360
+description: Airline passenger identity resolution across booking and loyalty systems
+
+bronze_tables:
+  - BOOKING
+  - CUSTOMER_BASE
+  - BAGGAGE
+  - ANCILLARY_PURCHASE
+
+streams:
+  - BOOKING_STREAM
+  - CUSTOMER_BASE_STREAM
+
+std_tables:
+  - STD_BOOKING
+  - STD_CUSTOMER_BASE
+
+gold_tables:
+  - TRAVELER_PROFILE
+  - HOUSEHOLD
+  - HOUSEHOLD_MEMBER
+
+task: APP.IDR_INCREMENTAL_TASK
+warehouse: IDR_DEMO_WH
+
+reset_sp: SILVER.SP_RESET_IDR

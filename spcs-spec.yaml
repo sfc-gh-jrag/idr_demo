@@ -1,0 +1,17 @@
+spec:
+  containers:
+    - name: traveler360
+      image: <repository>/traveler360:latest
+      env:
+        SNOWFLAKE_CONNECTION_NAME: default_connection_name
+      resources:
+        requests:
+          memory: 1Gi
+          cpu: 1
+        limits:
+          memory: 2Gi
+          cpu: 2
+  endpoints:
+    - name: traveler360
+      port: 8080
+      public: true

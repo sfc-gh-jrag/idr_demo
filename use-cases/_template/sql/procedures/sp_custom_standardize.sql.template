@@ -1,0 +1,24 @@
+-- ============================================================================
+-- Custom Standardize Hook Template
+-- Deploy to: <DB>.APP.SP_CUSTOM_STANDARDIZE()
+-- Called by the IDR engine pipeline after core SP_STANDARDIZE_ALL_TABLES.
+--
+-- Use this for domain-specific bronze-to-STD transformations:
+--   - VARIANT payload flattening (e.g., OpenRTB JSON)
+--   - Polymorphic column pivoting (e.g., ID_TYPE/ID_VALUE → typed columns)
+--   - Any transformation not handled by core STANDARDIZATION_RULES
+--
+-- If your use-case has flat bronze columns with SEMANTIC_CATEGORY tags,
+-- leave this as a no-op — the core engine handles it.
+-- ============================================================================
+
+CREATE OR REPLACE PROCEDURE __DATABASE__.APP.SP_CUSTOM_STANDARDIZE()
+RETURNS VARCHAR
+LANGUAGE JAVASCRIPT
+EXECUTE AS CALLER
+AS
+$$
+    // TODO: Implement custom bronze → STD transformation
+    // Read from BRONZE streams, write to SILVER.STD_* tables
+    return "SP_CUSTOM_STANDARDIZE: no-op placeholder";
+$$;

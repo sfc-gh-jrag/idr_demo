@@ -1,0 +1,151 @@
+name: SV_IMPRESSION_ANALYTICS
+description: Impression log analytics for the SSP bidstream. Each row is a served
+  impression with DSP, channel, OS, clearing price, and identifier signal coverage.
+  Use this to analyze impression volume, CPM trends, DSP performance, channel mix
+  (Web/CTV/Mobile App), and addressability (IFA and EID presence).
+custom_instructions: |-
+  V_IMPRESSION_LOG: One row per served impression.
+  - DSP_ID: Winning buyer (TTD, DV360, AMZN, XANDR)
+  - CHANNEL: Web | CTV | Mobile App (derived from OpenRTB devicetype code)
+  - OS: Android, iOS, MacOS, Windows, RokuOS, AndroidTV
+  - CLEARING_PRICE_CPM: Auction clearing price in CPM (USD)
+  - HAS_IFA: TRUE if a mobile advertising ID (IDFA/GAID) was present in the bid
+  - HAS_EIDS: TRUE if extended IDs (UID2, ID5, cookie) were present
+
+  Win rate / fill rate: to compute what % of bid requests resulted in an impression,
+  join V_IMPRESSION_LOG.AUCTION_ID to SSP_360.BRONZE.SSP_BID_REQUEST_RAW.AUCTION_ID.
+  Win rate = COUNT(DISTINCT impressions) / COUNT(DISTINCT bid requests) * 100.
+
+  Addressability: HAS_IFA and HAS_EIDS show signal coverage — key for cookieless targeting.
+  Revenue = SUM(CLEARING_PRICE_CPM) / 1000 gives total revenue in dollars (CPM is per 1000).
+tables:
+  - name: V_IMPRESSION_LOG
+    base_table:
+      database: SSP_360
+      schema: APP
+      table: V_IMPRESSION_LOG
+    dimensions:
+      - name: IMPRESSION_ID
+        expr: IMPRESSION_ID
+        data_type: VARCHAR
+        description: Unique impression identifier
+      - name: AUCTION_ID
+        expr: AUCTION_ID
+        data_type: VARCHAR
+        description: Auction ID linking back to the originating bid request
+      - name: DSP_ID
+        expr: DSP_ID
+        data_type: VARCHAR
+        description: "Winning DSP (TTD, DV360, AMZN, XANDR)"
+        sample_values:
+          - TTD
+          - DV360
+          - AMZN
+          - XANDR
+      - name: OS
+        expr: OS
+        data_type: VARCHAR
+        description: "Operating system of the device (Android, iOS, MacOS, Windows, RokuOS, AndroidTV)"
+        sample_values:
+          - Android
+          - iOS
+          - MacOS
+          - Windows
+          - RokuOS
+          - AndroidTV
+      - name: CHANNEL
+        expr: CHANNEL
+        data_type: VARCHAR
+        description: "Ad delivery channel: Web, CTV, or Mobile App"
+        sample_values:
+          - Web
+          - CTV
+          - Mobile App
+      - name: DEAL_ID
+        expr: DEAL_ID
+        data_type: VARCHAR
+        description: Private marketplace deal identifier
+      - name: CREATIVE_ID
+        expr: CREATIVE_ID
+        data_type: VARCHAR
+        description: Creative identifier served in this impression
+      - name: HAS_IFA
+        expr: HAS_IFA
+        data_type: BOOLEAN
+        description: Whether a mobile advertising ID (IDFA/GAID) was present in the bid
+      - name: HAS_EIDS
+        expr: HAS_EIDS
+        data_type: BOOLEAN
+        description: Whether extended IDs (UID2, ID5, or cookie) were present in the bid
+      - name: SCENARIO
+        expr: SCENARIO
+        data_type: VARCHAR
+        description: Data generation scenario tag (wave and person index)
+    time_dimensions:
+      - name: EVENT_TS
+        expr: EVENT_TS
+        data_type: TIMESTAMP_NTZ
+        description: Timestamp when the impression was served
+      - name: INGESTED_AT
+        expr: INGESTED_AT
+        data_type: TIMESTAMP_NTZ
+        description: Timestamp when the record was ingested into Snowflake
+    facts:
+      - name: CLEARING_PRICE_CPM
+        expr: CLEARING_PRICE_CPM
+        data_type: FLOAT
+        description: Auction clearing price in CPM (cost per thousand impressions, USD)
+    metrics:
+      - name: TOTAL_IMPRESSIONS
+        expr: COUNT(IMPRESSION_ID)
+        description: Total number of served impressions
+      - name: AVG_CLEARING_PRICE_CPM
+        expr: AVG(CLEARING_PRICE_CPM)
+        description: Average clearing price across impressions (CPM, USD)
+      - name: TOTAL_REVENUE_USD
+        expr: SUM(CLEARING_PRICE_CPM) / 1000
+        description: Total impression revenue in USD (CPM / 1000 per impression)
+      - name: IFA_COVERAGE_PCT
+        expr: COUNT(CASE WHEN HAS_IFA = TRUE THEN 1 END) * 100.0 / NULLIF(COUNT(*), 0)
+        description: Percentage of impressions with a mobile advertising ID (IFA coverage)
+      - name: EID_COVERAGE_PCT
+        expr: COUNT(CASE WHEN HAS_EIDS = TRUE THEN 1 END) * 100.0 / NULLIF(COUNT(*), 0)
+        description: Percentage of impressions with extended IDs (UID2, ID5, cookie)
+verified_queries:
+  - name: impressions_by_dsp
+    question: How many impressions did each DSP win?
+    sql: SELECT DSP_ID, COUNT(*) AS impression_count, ROUND(AVG(CLEARING_PRICE_CPM),
+      2) AS avg_cpm FROM v_impression_log GROUP BY DSP_ID ORDER BY impression_count
+      DESC
+    verified_at: 1744164000
+    verified_by: Semantic Model Generator
+  - name: impressions_by_channel
+    question: What is the impression volume and average CPM by channel?
+    sql: SELECT CHANNEL, COUNT(*) AS impression_count, ROUND(AVG(CLEARING_PRICE_CPM),
+      2) AS avg_cpm FROM v_impression_log GROUP BY CHANNEL ORDER BY impression_count
+      DESC
+    verified_at: 1744164000
+    verified_by: Semantic Model Generator
+  - name: win_rate
+    question: What is the overall win rate (percentage of bid requests that resulted
+      in an impression)?
+    sql: SELECT COUNT(DISTINCT i.AUCTION_ID) AS total_impressions, COUNT(DISTINCT
+      b.AUCTION_ID) AS total_bid_requests, ROUND(COUNT(DISTINCT i.AUCTION_ID) * 100.0
+      / NULLIF(COUNT(DISTINCT b.AUCTION_ID), 0), 2) AS win_rate_pct FROM SSP_360.BRONZE.SSP_BID_REQUEST_RAW
+      b LEFT JOIN SSP_360.APP.V_IMPRESSION_LOG i ON b.AUCTION_ID = i.AUCTION_ID
+    verified_at: 1744164000
+    verified_by: Semantic Model Generator
+  - name: addressability
+    question: What percentage of impressions have an IFA or extended ID?
+    sql: SELECT COUNT(CASE WHEN HAS_IFA = TRUE THEN 1 END) * 100.0 / COUNT(*) AS
+      ifa_coverage_pct, COUNT(CASE WHEN HAS_EIDS = TRUE THEN 1 END) * 100.0 / COUNT(*)
+      AS eid_coverage_pct FROM v_impression_log
+    verified_at: 1744164000
+    verified_by: Semantic Model Generator
+  - name: daily_impression_trend
+    question: What is the daily impression count and total revenue trend?
+    sql: SELECT DATE_TRUNC('day', EVENT_TS) AS impression_date, COUNT(*) AS impression_count,
+      ROUND(SUM(CLEARING_PRICE_CPM) / 1000, 2) AS revenue_usd FROM v_impression_log
+      GROUP BY 1 ORDER BY 1
+    verified_at: 1744164000
+    verified_by: Semantic Model Generator
